@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,11 +10,22 @@ import (
 	"time"
 )
 
+// DefaultMaxRedirects is the maximum number of HTTP redirects followed by the client.
+const DefaultMaxRedirects = 10
+
+// RequestOptions configures an HTTP request made by FetchWithOptions.
+type RequestOptions struct {
+	URL     string
+	Method  string
+	Headers []string
+	Body    io.Reader
+}
+
 // HTTPResponse holds structured data about the API response.
 type HTTPResponse struct {
-	StatusCode int
-	Status     string
-	BodyReader io.ReadCloser
+	StatusCode    int
+	Status        string
+	BodyReader    io.ReadCloser
 	Duration      time.Duration
 	Headers       http.Header
 	ContentLength int64
@@ -21,27 +33,72 @@ type HTTPResponse struct {
 
 // FetchData performs an HTTP GET with timeout, URL validation, and structured response.
 func FetchData(rawURL string) (*HTTPResponse, error) {
+	return FetchWithOptions(RequestOptions{
+		URL:    rawURL,
+		Method: http.MethodGet,
+	})
+}
+
+// FetchWithOptions performs an HTTP request with timeout, redirect limits, TLS hardening, and URL validation.
+func FetchWithOptions(opts RequestOptions) (*HTTPResponse, error) {
 	// Step 1: Validate the URL before making any network call
-	if err := validateURL(rawURL); err != nil {
+	if err := validateURL(opts.URL); err != nil {
 		return nil, err
 	}
 
-	// Step 2: Create a client with a 10-second timeout to avoid hanging forever
+	method := strings.ToUpper(strings.TrimSpace(opts.Method))
+	if method == "" {
+		method = http.MethodGet
+	}
+
+	req, err := http.NewRequest(method, opts.URL, opts.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	for _, h := range opts.Headers {
+		parts := strings.SplitN(h, ":", 2)
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("invalid header %q: expected 'Key: Value' format", h)
+		}
+		key := strings.TrimSpace(parts[0])
+		val := strings.TrimSpace(parts[1])
+		if key == "" {
+			return nil, fmt.Errorf("invalid header %q: header name cannot be empty", h)
+		}
+		req.Header.Add(key, val)
+	}
+
+	// Step 2: Create a hardened client with timeout, TLS 1.2+, proxy env, and redirect limit
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		},
+	}
+
 	client := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:   10 * time.Second,
+		Transport: transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= DefaultMaxRedirects {
+				return fmt.Errorf("stopped after %d redirects", DefaultMaxRedirects)
+			}
+			return nil
+		},
 	}
 
 	// Step 3: Track how long the request takes
 	start := time.Now()
 
-	resp, err := client.Get(rawURL)
+	resp, err := client.Do(req)
 	if err != nil {
 		// Differentiate between common failure types for better UX
 		if strings.Contains(err.Error(), "no such host") {
-			return nil, fmt.Errorf("DNS resolution failed — host not found: %s", rawURL)
+			return nil, fmt.Errorf("DNS resolution failed — host not found %q: %w", opts.URL, err)
 		}
 		if strings.Contains(err.Error(), "timeout") {
-			return nil, fmt.Errorf("request timed out after 10s: %s", rawURL)
+			return nil, fmt.Errorf("request timed out after 10s %q: %w", opts.URL, err)
 		}
 		return nil, fmt.Errorf("network error: %w", err)
 	}
@@ -61,7 +118,7 @@ func FetchData(rawURL string) (*HTTPResponse, error) {
 func validateURL(rawURL string) error {
 	parsed, err := url.ParseRequestURI(rawURL)
 	if err != nil {
-		return fmt.Errorf("invalid URL format: %s", rawURL)
+		return fmt.Errorf("invalid URL format %q: %w", rawURL, err)
 	}
 
 	if parsed.Scheme == "" || parsed.Host == "" {

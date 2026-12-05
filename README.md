@@ -15,34 +15,42 @@ go install github.com/GhanshyamJha05/devtool-cli@latest
 ## 🛠️ Features & Commands
 
 ### 1. Network & API Tools
-*   **`devtool get <url>`**: Fetch data from any API and pretty-print the JSON response, status code, and latency.
-    *   `--save <filename>`: Stream massive files directly to disk without crashing memory, complete with a real-time visual progress bar.
-*   **`devtool serve`**: Instantly spin up a local static HTTP server in your current directory.
-    *   `--port <number>`: Specify a custom port (default is 8080).
+*   **`devtool get <url>`**: Fetch data from any HTTP/HTTPS URL and stream the response, status code, and latency.
+    *   `--method` (`-X`): Specify HTTP method (`GET`, `POST`, `PUT`, `DELETE`, etc.).
+    *   `--header` (`-H`): Add custom headers in `'Key: Value'` format (repeatable).
+    *   `--body` (`-d`) / `--body-file`: Send a request body string or file.
+    *   `--max-body`: Limit stdout response size in bytes (default 10 MiB; `0` for unlimited).
+    *   `--save` (`-s`): Stream massive files directly to disk without buffering in memory, complete with a real-time visual progress bar.
+*   **`devtool serve`**: Start a local static HTTP server in your current directory.
+    *   `--port` (`-p`): Specify a custom port (default `8080`).
+    *   `--bind` (`-b`): Specify the bind address (default `127.0.0.1` for localhost-only; use `0.0.0.0` to expose on all interfaces).
 
 ### 2. File Organization
-*   **`devtool clean <folder>`**: Scan a chaotic directory (like your Downloads folder) and automatically sort files into categorized subfolders (`Images`, `Code`, `Documents`, etc.) concurrently.
+*   **`devtool clean <folder>`**: Scan a chaotic directory (like your Downloads folder) and automatically sort files into categorized subfolders (`Images`, `Code`, `Documents`, etc.) concurrently, with best-effort rollback on errors.
     *   `--dry-run`: Preview what will happen without actually moving any files.
-*   **`devtool undo <folder>`**: Instantly revert a previous `clean` operation. Files are put back exactly where they were using an auto-generated `.devtool-undo.json` mapping.
+*   **`devtool undo <folder>`**: Idempotently revert a previous `clean` operation using the `.devtool-undo.json` mapping.
 
 ### 3. Developer Utilities
-*   **`devtool jwt <token>`**: Decode and inspect a JSON Web Token securely on your local machine. It pretty-prints the Header and Payload, and clearly tells you if the token is expired or how much time is left.
-*   **`devtool time <timestamp|now>`**: Convert Unix epoch timestamps (in seconds or milliseconds) to human-readable Local and UTC time, or get the current epoch stamp by passing `now`.
-*   **`devtool format <file.json>`**: Read a minified or ugly JSON file and print a beautifully indented, human-readable version.
-    *   `--in-place` (`-i`): Batch format an entire directory of JSON files instantly.
-*   **`devtool uuid`**: Quickly generate and print a random UUID (Version 4) to your terminal.
-*   **`devtool hash <file>`**: Compute the cryptographic hash of a file (defaults to `SHA-256`).
-    *   `--md5`: Use MD5 instead.
-    *   `--string "text"`: Hash raw text instead of a file.
+*   **`devtool jwt <token>`**: Decode and inspect a JSON Web Token locally (decode-only inspection; does **not** verify cryptographic signatures). Pretty-prints Header, Payload, and expiration status.
+*   **`devtool time <timestamp|now>`**: Convert Unix epoch timestamps (auto-detecting seconds, milliseconds, microseconds, or nanoseconds) to human-readable Local and UTC time, or pass `now`.
+    *   `--unit` (`-u`): Explicitly specify `auto`, `s`, `ms`, `us`, or `ns`.
+*   **`devtool format <file_or_dir>`**: Read a minified or ugly JSON file and print a beautifully indented, human-readable version.
+    *   `--in-place` (`-i`): Format a file or batch-format an entire directory of JSON files in place.
+*   **`devtool uuid`**: Generate and print a random UUID (Version 4).
+*   **`devtool hash <file_or_string>`**: Compute the cryptographic hash of a file (defaults to `SHA-256`).
+    *   `--md5` / `--sha256`: Choose hash algorithm (mutually exclusive).
+    *   `--string`: Hash raw text instead of a file.
 *   **`devtool base64 <string>`**: Encode raw text into a Base64 string.
     *   `--decode` (`-d`): Decode a Base64 string back into readable text.
 
-### 4. Self-Updater
-*   **`devtool update`**: Automatically pings the GitHub repository, checks for the latest release, and safely replaces your current executable with the newest version so you never fall behind.
+### 4. CLI Management & Shell Completion
+*   **`devtool completion <bash|zsh|fish|powershell>`**: Generate shell completion scripts (e.g., `devtool completion bash > /etc/bash_completion.d/devtool`).
+*   **`devtool version`**: Print the CLI version, commit, and build date.
+*   **`devtool update`**: Automatically check GitHub releases and update your executable to the latest version.
 
 ## ⚙️ Configuration
 
-`devtool-cli` supports a configuration file! By default, it looks for `~/.devtool-cli.yaml`. 
+`devtool-cli` supports a YAML configuration file! By default, it looks for `~/.devtool-cli.yaml`, or you can pass a custom path with `--config` (`-c`).
 You can use this to customize the CLI's behavior. For example, you can define custom file categories for the `clean` command:
 
 ```yaml
@@ -60,10 +68,4 @@ categories:
 Every single command supports a global `--verbose` (`-v`) flag. If something isn't working right, tack on `-v` to get highly detailed, step-by-step debug logs.
 
 ## 🤝 Contributing
-Pull requests are welcome! The project uses Cobra for CLI structuring, Viper for configuration, and Pterm for interactive UI components. 
-
-1. Fork the repo.
-2. Create your feature branch (`git checkout -b feature/cool-idea`).
-3. Commit your changes (`git commit -m 'feat: Add some cool idea'`).
-4. Push to the branch (`git push origin feature/cool-idea`).
-5. Open a Pull Request.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening a Pull Request.

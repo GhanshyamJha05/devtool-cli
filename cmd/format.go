@@ -64,10 +64,14 @@ Examples:
 							utils.PrintWarning(fmt.Sprintf("Failed to format %s: %v", path, err))
 							os.Remove(tempFile)
 						} else {
-							os.Rename(tempFile, path)
-							formatCount++
-							if Verbose {
-								utils.PrintDebug(fmt.Sprintf("Formatted %s", path))
+							if err := os.Rename(tempFile, path); err != nil {
+								utils.PrintWarning(fmt.Sprintf("Failed to overwrite %s: %v", path, err))
+								os.Remove(tempFile)
+							} else {
+								formatCount++
+								if Verbose {
+									utils.PrintDebug(fmt.Sprintf("Formatted %s", path))
+								}
 							}
 						}
 					} else {
@@ -128,6 +132,12 @@ Examples:
 
 		err = utils.FormatJSON(filePath, out)
 		if err != nil {
+			if outFile != nil {
+				outFile.Close()
+			}
+			if inPlace {
+				os.Remove(filePath + ".tmp")
+			}
 			utils.PrintError(err.Error())
 			return err
 		}
@@ -135,6 +145,7 @@ Examples:
 		if inPlace {
 			outFile.Close()
 			if err := os.Rename(filePath+".tmp", filePath); err != nil {
+				os.Remove(filePath + ".tmp")
 				utils.PrintError(fmt.Sprintf("Failed to overwrite file in place: %v", err))
 				return err
 			}

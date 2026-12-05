@@ -39,6 +39,14 @@ Examples:
 		result, err := utils.OrganizeFolder(folderPath, dryRun)
 		if err != nil {
 			spinner.Fail(err.Error())
+			if !dryRun && result != nil && len(result.Moves) > 0 {
+				undoPath := filepath.Join(folderPath, ".devtool-undo.json")
+				if saveErr := utils.SaveUndoFile(undoPath, result.Moves); saveErr != nil {
+					utils.PrintWarning(fmt.Sprintf("Partial changes remain and failed to save undo file: %v", saveErr))
+				} else {
+					utils.PrintWarning(fmt.Sprintf("Partial changes remain. Run 'devtool undo %s' (undo file: %s) to revert.", folderPath, undoPath))
+				}
+			}
 			return err
 		}
 		spinner.Success("Scan complete")

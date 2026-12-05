@@ -30,7 +30,7 @@ func OrganizeFolder(targetDir string, dryRun bool) (*CleanResult, error) {
 	// Step 1: Validate that the path exists and is a directory
 	info, err := os.Stat(targetDir)
 	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("directory not found: '%s'", targetDir)
+		return nil, fmt.Errorf("directory not found: '%s': %w", targetDir, err)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("cannot access path '%s': %w", targetDir, err)
@@ -145,6 +145,23 @@ func OrganizeFolder(targetDir string, dryRun bool) (*CleanResult, error) {
 	wg.Wait()
 
 	if moveErr != nil {
+		if !dryRun && len(result.Moves) > 0 {
+			var remainingMoves []MoveOp
+			rolledBack := 0
+			for i := len(result.Moves) - 1; i >= 0; i-- {
+				m := result.Moves[i]
+				if rbErr := os.Rename(m.NewPath, m.OldPath); rbErr != nil {
+					remainingMoves = append(remainingMoves, m)
+				} else {
+					rolledBack++
+				}
+			}
+			result.Moves = remainingMoves
+			if len(remainingMoves) == 0 {
+				return result, fmt.Errorf("%w (rolled back %d completed move(s))", moveErr, rolledBack)
+			}
+			return result, fmt.Errorf("%w (rolled back %d move(s), %d move(s) could not be rolled back)", moveErr, rolledBack, len(remainingMoves))
+		}
 		return result, moveErr
 	}
 

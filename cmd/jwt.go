@@ -15,8 +15,11 @@ import (
 
 var jwtCmd = &cobra.Command{
 	Use:   "jwt <token>",
-	Short: "Inspect and decode JSON Web Tokens (JWT)",
-	Args:  cobra.ExactArgs(1),
+	Short: "Inspect and decode JSON Web Tokens (JWT) without signature verification",
+	Long: `Decode and inspect the header, payload, and expiration claim of a JWT locally.
+
+Note: This command is decode-only for inspection; it does NOT cryptographically verify the token signature.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		token := args[0]
 		parts := strings.Split(token, ".")

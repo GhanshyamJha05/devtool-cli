@@ -68,4 +68,5 @@ func init() {
 	hashCmd.Flags().BoolVar(&useMD5, "md5", false, "compute MD5 hash instead of SHA-256")
 	hashCmd.Flags().BoolVar(&useSHA256, "sha256", true, "compute SHA-256 hash (default)")
 	hashCmd.Flags().BoolVar(&isString, "string", false, "treat the argument as a string rather than a filepath")
+	hashCmd.MarkFlagsMutuallyExclusive("md5", "sha256")
 }

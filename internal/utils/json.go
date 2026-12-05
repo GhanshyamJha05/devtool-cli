@@ -73,7 +73,7 @@ func validateJSONFile(filePath string) error {
 	// Check if file exists
 	info, err := os.Stat(filePath)
 	if os.IsNotExist(err) {
-		return fmt.Errorf("file not found: '%s'", filePath)
+		return fmt.Errorf("file not found: '%s': %w", filePath, err)
 	}
 	if err != nil {
 		return fmt.Errorf("cannot access file '%s': %w", filePath, err)

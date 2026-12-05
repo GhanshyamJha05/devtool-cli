@@ -12,6 +12,7 @@ import (
 
 // Verbose is a global flag accessible by all subcommands for debug logging.
 var Verbose bool
+var cfgFile string
 
 var rootCmd = &cobra.Command{
 	Use:   "devtool",
@@ -28,14 +29,18 @@ func Execute() {
 }
 
 func initConfig() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Println(err)
-		os.Exit(1)
+	if cfgFile != "" {
+		viper.SetConfigFile(cfgFile)
+	} else {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		viper.AddConfigPath(home)
+		viper.SetConfigType("yaml")
+		viper.SetConfigName(".devtool-cli")
 	}
-	viper.AddConfigPath(home)
-	viper.SetConfigType("yaml")
-	viper.SetConfigName(".devtool-cli")
 
 	viper.AutomaticEnv()
 
@@ -43,10 +48,14 @@ func initConfig() {
 		if Verbose {
 			utils.PrintDebug(fmt.Sprintf("Using config file: %s", viper.ConfigFileUsed()))
 		}
+	} else if cfgFile != "" {
+		utils.PrintWarning(fmt.Sprintf("Failed to read config file %s: %v", cfgFile, err))
 	}
 }
 
 func init() {
 	cobra.OnInitialize(initConfig)
 	rootCmd.PersistentFlags().BoolVarP(&Verbose, "verbose", "v", false, "enable verbose/debug output")
+	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "config file (default is $HOME/.devtool-cli.yaml)")
+	rootCmd.InitDefaultCompletionCmd()
 }
