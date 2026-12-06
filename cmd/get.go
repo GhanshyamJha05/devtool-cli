@@ -13,13 +13,14 @@ import (
 )
 
 var (
-	saveFile   string
-	forceSave  bool
-	httpMethod string
-	httpHeader []string
-	httpBody   string
-	bodyFile   string
-	maxBody    int64
+	saveFile    string
+	forceSave   bool
+	httpMethod  string
+	httpHeader  []string
+	httpBody    string
+	bodyFile    string
+	maxBody     int64
+	failOnError bool
 )
 
 type progressReader struct {
@@ -86,6 +87,10 @@ Examples:
 			utils.PrintSuccess(fmt.Sprintf("Status: %s  |  Time: %s", resp.Status, resp.Duration.Round(1000000)))
 		} else {
 			utils.PrintWarning(fmt.Sprintf("Status: %s  |  Time: %s", resp.Status, resp.Duration.Round(1000000)))
+			if failOnError {
+				resp.BodyReader.Close()
+				return fmt.Errorf("request failed with status %s", resp.Status)
+			}
 		}
 
 		if Verbose {
@@ -163,5 +168,6 @@ func init() {
 	getCmd.Flags().StringVarP(&httpBody, "body", "d", "", "request body string")
 	getCmd.Flags().StringVar(&bodyFile, "body-file", "", "read request body from a file")
 	getCmd.Flags().Int64Var(&maxBody, "max-body", 10*1024*1024, "maximum response bytes to print to stdout (0 for unlimited)")
+	getCmd.Flags().BoolVar(&failOnError, "fail", false, "return non-zero exit code on HTTP status >= 400")
 	getCmd.MarkFlagsMutuallyExclusive("body", "body-file")
 }

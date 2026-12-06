@@ -88,6 +88,7 @@ Send HTTP/HTTPS requests, inspect response status/latency/headers, and stream th
 | `--max-body` | | `10485760` (10 MiB) | Maximum response bytes printed to stdout (`0` for unlimited) |
 | `--save` | `-s` | `""` | Stream response directly to a file with progress bar |
 | `--force` | `-f` | `false` | Overwrite destination file if it already exists |
+| `--fail` | | `false` | Return a non-zero exit code on HTTP status >= 400 (useful in scripts/CI) |
 
 **Examples:**
 
@@ -116,6 +117,11 @@ Start a local static HTTP file server for the current working directory.
 | `--port` | `-p` | `8080` | Port to listen on |
 | `--bind` | `-b` | `127.0.0.1` | Bind address (`0.0.0.0` exposes on all network interfaces with a warning) |
 
+**Security notes for `serve`:**
+- Binds to `127.0.0.1` by default (localhost only). Use `--bind 0.0.0.0` to expose on all interfaces (a warning is printed).
+- Request paths containing traversal segments (`..`) are rejected with `403 Forbidden`, so files outside the serving directory cannot be accessed.
+- `WriteTimeout` and `IdleTimeout` are enforced so slow clients cannot hold connections open indefinitely.
+
 **Examples:**
 
 ```bash
@@ -140,6 +146,9 @@ Scan a directory and concurrently sort files into categorized subfolders based o
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--dry-run` | `false` | Preview categories and file counts without moving any files |
+| `--exclude` | `[]` | Exclude files matching a glob pattern (repeatable, e.g. `--exclude "*.tmp"`) |
+
+The command never relocates its own `.devtool-undo.json` manifest, so re-running `clean` on an already-organized folder is safe.
 
 **Default Categories:**
 

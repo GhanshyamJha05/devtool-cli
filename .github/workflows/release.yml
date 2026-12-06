@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - '*' # Run on any tag
+      - 'v*' # Only versioned tags trigger a release
 
 jobs:
   goreleaser:
