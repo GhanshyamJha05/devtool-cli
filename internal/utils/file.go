@@ -26,7 +26,9 @@ type CleanResult struct {
 
 // OrganizeFolder reads a directory and moves files into categorized subfolders.
 // Returns a structured result for the caller to display.
-func OrganizeFolder(targetDir string, dryRun bool) (*CleanResult, error) {
+// excludes are glob patterns (matched against file names) that are never moved,
+// e.g. ".devtool-undo.json" so the command never relocates its own manifest.
+func OrganizeFolder(targetDir string, dryRun bool, excludes ...string) (*CleanResult, error) {
 	// Step 1: Validate that the path exists and is a directory
 	info, err := os.Stat(targetDir)
 	if os.IsNotExist(err) {
@@ -132,6 +134,18 @@ func OrganizeFolder(targetDir string, dryRun bool) (*CleanResult, error) {
 		}
 
 		fileName := entry.Name()
+
+		// Never relocate the undo manifest, even on a re-run.
+		if fileName == ".devtool-undo.json" {
+			result.Skipped++
+			continue
+		}
+
+		if isExcluded(fileName, excludes) {
+			result.Skipped++
+			continue
+		}
+
 		ext := strings.ToLower(filepath.Ext(fileName))
 
 		if ext == "" {
@@ -222,4 +236,19 @@ func LoadUndoFile(path string) ([]MoveOp, error) {
 		return nil, err
 	}
 	return moves, nil
+}
+
+// isExcluded reports whether fileName matches any of the glob patterns in excludes.
+func isExcluded(fileName string, excludes []string) bool {
+	for _, pattern := range excludes {
+		matched, err := filepath.Match(pattern, fileName)
+		if err != nil {
+			// Invalid glob pattern: treat as non-match rather than failing the whole run.
+			continue
+		}
+		if matched {
+			return true
+		}
+	}
+	return false
 }

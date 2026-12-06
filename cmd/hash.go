@@ -4,6 +4,7 @@ import (
 	"crypto/md5"
 	"crypto/sha256"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 
@@ -20,7 +21,7 @@ var hashCmd = &cobra.Command{
 	Use:   "hash <file_or_string>",
 	Short: "Compute MD5 or SHA-256 hash",
 	Long: `Compute the MD5 or SHA-256 hash of a file (default) or a direct string.
-By default, it computes SHA-256.
+Files are streamed (not read entirely into memory), so large files are safe.
 
 Example:
   devtool hash config.json
@@ -30,10 +31,19 @@ Example:
 	RunE: func(cmd *cobra.Command, args []string) error {
 		target := args[0]
 
-		var data []byte
+		var h hash.Hash
+		if useMD5 {
+			h = md5.New()
+		} else {
+			// default to SHA256 if nothing or only sha256 is specified
+			h = sha256.New()
+		}
 
 		if isString {
-			data = []byte(target)
+			if _, err := io.WriteString(h, target); err != nil {
+				utils.PrintError(fmt.Sprintf("Failed to hash string: %v", err))
+				return err
+			}
 		} else {
 			file, err := os.Open(target)
 			if err != nil {
@@ -42,23 +52,13 @@ Example:
 			}
 			defer file.Close()
 
-			d, err := io.ReadAll(file)
-			if err != nil {
+			if _, err := io.Copy(h, file); err != nil {
 				utils.PrintError(fmt.Sprintf("Failed to read file: %v", err))
 				return err
 			}
-			data = d
 		}
 
-		if useMD5 {
-			hash := md5.Sum(data)
-			fmt.Printf("%x\n", hash)
-		} else {
-			// default to SHA256 if nothing or only sha256 is specified
-			hash := sha256.Sum256(data)
-			fmt.Printf("%x\n", hash)
-		}
-
+		fmt.Printf("%x\n", h.Sum(nil))
 		return nil
 	},
 }

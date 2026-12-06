@@ -6,6 +6,48 @@ import (
 	"testing"
 )
 
+func TestOrganizeFolderSkipsUndoManifestAndExcludes(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "devtool-test-*")
+	if err != nil {
+		t.Fatalf("Failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	// Create a real file plus the undo manifest and a temp file to exclude
+	if err := os.WriteFile(filepath.Join(tempDir, "photo.png"), []byte("png"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempDir, ".devtool-undo.json"), []byte("[]"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempDir, "cache.tmp"), []byte("tmp"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := OrganizeFolder(tempDir, false, "*.tmp")
+	if err != nil {
+		t.Fatalf("OrganizeFolder failed: %v", err)
+	}
+
+	// Only photo.png should have been moved (undo manifest + cache.tmp skipped)
+	if result.TotalFiles != 1 {
+		t.Errorf("Expected 1 file moved, got %d (moved=%v)", result.TotalFiles, result.Moved)
+	}
+	if result.Skipped != 2 {
+		t.Errorf("Expected 2 files skipped (undo manifest + *.tmp), got %d", result.Skipped)
+	}
+
+	// The undo manifest must remain at the top level, not relocated into Code/
+	undoPath := filepath.Join(tempDir, ".devtool-undo.json")
+	if _, err := os.Stat(undoPath); err != nil {
+		t.Errorf("expected .devtool-undo.json to remain at top level: %v", err)
+	}
+	// cache.tmp must also remain in place (excluded)
+	if _, err := os.Stat(filepath.Join(tempDir, "cache.tmp")); err != nil {
+		t.Errorf("expected cache.tmp to remain (excluded): %v", err)
+	}
+}
+
 func TestOrganizeFolder(t *testing.T) {
 	// Create a temporary directory for testing
 	tempDir, err := os.MkdirTemp("", "devtool-test-*")

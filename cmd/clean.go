@@ -10,7 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var dryRun bool
+var (
+	dryRun   bool
+	excludes []string
+)
 
 var cleanCmd = &cobra.Command{
 	Use:   "clean <folder>",
@@ -18,9 +21,14 @@ var cleanCmd = &cobra.Command{
 	Long: `Scan a directory and automatically sort files into categorized subfolders
 based on their file extension (Images, Documents, Code, Videos, etc.)
 
+The command never relocates its own .devtool-undo.json manifest, so re-running
+clean on an already-organized folder is safe. Use --exclude to skip additional
+files or glob patterns.
+
 Examples:
   devtool clean ./downloads
-  devtool clean C:\Users\you\Desktop --verbose`,
+  devtool clean C:\Users\you\Desktop --verbose
+  devtool clean ./downloads --exclude "*.tmp" --exclude "*.log"`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		folderPath := args[0]
@@ -36,7 +44,7 @@ Examples:
 			spinner, _ = pterm.DefaultSpinner.Start(fmt.Sprintf("Scanning folder: %s...", folderPath))
 		}
 
-		result, err := utils.OrganizeFolder(folderPath, dryRun)
+		result, err := utils.OrganizeFolder(folderPath, dryRun, excludes...)
 		if err != nil {
 			spinner.Fail(err.Error())
 			if !dryRun && result != nil && len(result.Moves) > 0 {
@@ -94,4 +102,5 @@ Examples:
 func init() {
 	rootCmd.AddCommand(cleanCmd)
 	cleanCmd.Flags().BoolVar(&dryRun, "dry-run", false, "simulate the organization without moving files")
+	cleanCmd.Flags().StringArrayVar(&excludes, "exclude", nil, "exclude files matching a glob pattern (repeatable)")
 }
